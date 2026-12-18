@@ -184,18 +184,6 @@
 
                     <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                         <StackPanel x:Name="Body">
-                            <!-- alert -->
-                            <Border x:Name="AlertBox" CornerRadius="14" Padding="10,8" Background="#ff5a4e" Visibility="Collapsed" Margin="0,0,0,10" Cursor="Hand">
-                                <StackPanel>
-                                    <TextBlock x:Name="AlertTitle" FontWeight="Bold" FontSize="14" TextWrapping="Wrap"/>
-                                    <TextBlock x:Name="AlertHead" FontSize="13" TextWrapping="Wrap"/>
-                                    <TextBlock x:Name="AlertToggle" FontSize="12" Opacity=".9" Text="▸ Details" Margin="0,4,0,0"/>
-                                    <ScrollViewer x:Name="AlertMore" MaxHeight="180" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
-                                        <TextBlock x:Name="AlertBody" FontSize="12" TextWrapping="Wrap"/>
-                                    </ScrollViewer>
-                                </StackPanel>
-                            </Border>
-
                             <!-- now -->
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -214,25 +202,38 @@
                                 </StackPanel>
                                 <ContentControl x:Name="BigIcon" Grid.Column="1" Width="110" Height="110" VerticalAlignment="Center" Focusable="False"/>
                             </Grid>
-
-                            <UniformGrid x:Name="Stats" Columns="4" Margin="0,10,0,0"/>
-
-                            <UniformGrid x:Name="Hours" Columns="6" Margin="-2,8,-2,0"/>
-
-                            <TextBlock Style="{StaticResource H3}" Text="Next 24 hours: temperature and rain chance"/>
-                            <Border Style="{StaticResource Glass}" Padding="4,6,4,2">
-                                <ui:HourlyChart x:Name="Chart"/>
+                            <!-- alert -->
+                            <Border x:Name="AlertBox" CornerRadius="14" Padding="10,8" Background="#ff5a4e" Visibility="Collapsed" Margin="0,10,0,0" Cursor="Hand">
+                                <StackPanel>
+                                    <TextBlock x:Name="AlertTitle" FontWeight="Bold" FontSize="14" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="AlertHead" FontSize="13" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="AlertToggle" FontSize="12" Opacity=".9" Text="▸ Details" Margin="0,4,0,0"/>
+                                    <ScrollViewer x:Name="AlertMore" MaxHeight="180" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                                        <TextBlock x:Name="AlertBody" FontSize="12" TextWrapping="Wrap"/>
+                                    </ScrollViewer>
+                                </StackPanel>
                             </Border>
-
+                            <UniformGrid x:Name="Hours" Columns="6" Margin="-2,12,-2,0"/>
                             <TextBlock Style="{StaticResource H3}" Text="7-day forecast"/>
                             <Border Style="{StaticResource Glass}" CornerRadius="16" Padding="10,4">
                                 <StackPanel x:Name="Days"/>
                             </Border>
-
+                            <TextBlock Style="{StaticResource H3}" Text="Next 24 hours: temperature and rain chance"/>
+                            <Border Style="{StaticResource Glass}" Padding="4,6,4,2">
+                                <ui:HourlyChart x:Name="Chart"/>
+                            </Border>
+                            <TextBlock Style="{StaticResource H3}" Text="Details"/>
+                            <UniformGrid x:Name="Stats" Columns="4" Margin="0,10,0,0"/>
                             <TextBlock Style="{StaticResource H3}" Text="Model check: daily highs"/>
                             <Border Style="{StaticResource Glass}" CornerRadius="16" Padding="10,8">
                                 <StackPanel x:Name="Models"/>
                             </Border>
+
+
+
+
+
+
 
                             <Grid Margin="0,8,0,5">
                                 <TextBlock x:Name="RadarH" Style="{StaticResource H3}" Text="Radar" Margin="2,0,0,0" VerticalAlignment="Center"/>

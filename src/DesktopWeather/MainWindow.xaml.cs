@@ -366,7 +366,7 @@ namespace DesktopWeather
                 b.Child = sp;
                 Stats.Children.Add(b);
             }
-            Stats.Margin = new Thickness(-3, 7, -3, 0);
+            Stats.Margin = new Thickness(-3, 0, -3, 0);
 
             // hourly strip
             Hours.Children.Clear();
