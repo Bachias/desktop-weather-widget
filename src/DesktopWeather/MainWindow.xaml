@@ -217,9 +217,7 @@
 
                             <UniformGrid x:Name="Stats" Columns="4" Margin="0,10,0,0"/>
 
-                            <ScrollViewer x:Name="HoursScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Margin="0,10,0,0" Focusable="False">
-                                <StackPanel x:Name="Hours" Orientation="Horizontal"/>
-                            </ScrollViewer>
+                            <UniformGrid x:Name="Hours" Columns="6" Margin="-2,8,-2,0"/>
 
                             <TextBlock Style="{StaticResource H3}" Text="Next 24 hours: temperature and rain chance"/>
                             <Border Style="{StaticResource Glass}" Padding="4,6,4,2">

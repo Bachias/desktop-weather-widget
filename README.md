@@ -31,7 +31,7 @@ Use the pin button (or right-click the widget) to choose:
 - **Normal window**
 - **Always on top**
 
-Drag the title bar to move it, drag the corner grip to resize, and lock the position in Settings.
+Drag any empty part of the widget to move it (or right-click > Move to corner), drag the corner grip to resize, and lock the position from the right-click menu or Settings.
 Left-click the tray icon to show or hide it.
 
 ## Build

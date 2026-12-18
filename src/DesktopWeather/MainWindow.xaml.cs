@@ -55,7 +55,14 @@ namespace DesktopWeather
             RadarBox.SizeChanged += (_, e) => { if (Math.Abs(RadarBox.Height - e.NewSize.Width) > 1) RadarBox.Height = e.NewSize.Width; };
 
             // moving, clicking and menus
-            Bar.MouseLeftButtonDown += (_, e) => { if (e.ClickCount == 1 && !S.LockPosition) { try { DragMove(); } catch { } SavePlacement(); } };
+            // drag from any empty part of the widget (buttons, tabs and links still click normally)
+            MouseLeftButtonDown += (_, e) =>
+            {
+                if (e.Handled || e.ClickCount != 1 || S.LockPosition || Panel.Visibility == Visibility.Visible) return;
+                if (e.OriginalSource is DependencyObject src && (IsInside(src, AlertBox) || IsInside(src, RadarLink))) return;
+                try { DragMove(); } catch { }
+                SavePlacement();
+            };
             PreviewMouseLeftButtonDown += (_, __) => Animator.Kick();
             MouseRightButtonUp += (_, e) => { if (Panel.Visibility != Visibility.Visible) { BuildMenu().IsOpen = true; e.Handled = true; } };
             BRefresh.Click += (_, __) => RefreshNow();
@@ -74,15 +81,7 @@ namespace DesktopWeather
                 AlertMore.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
                 AlertToggle.Text = open ? "▾ Hide details" : "▸ Details";
             };
-            HoursScroll.PreviewMouseWheel += (_, e) =>
-            {
-                var target = HoursScroll.HorizontalOffset - e.Delta * .6;
-                if ((e.Delta > 0 && HoursScroll.HorizontalOffset > 0) || (e.Delta < 0 && HoursScroll.HorizontalOffset < HoursScroll.ScrollableWidth))
-                {
-                    HoursScroll.ScrollToHorizontalOffset(target);
-                    e.Handled = true;
-                }
-            };
+            Scroll.PreviewMouseWheel += OnSmoothWheel;
 
             // timers
             refreshTimer.Tick += (_, __) => { refreshTimer.Stop(); _ = Refresh(); };
@@ -133,6 +132,60 @@ namespace DesktopWeather
             }
         }
 
+        static bool IsInside(DependencyObject d, DependencyObject parent)
+        {
+            for (; d != null; d = d is Visual || d is System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+                if (d == parent) return true;
+            return false;
+        }
+
+        /// <summary>Snap to a corner of the screen the widget is on.</summary>
+        void MoveToCorner(bool right, bool bottom)
+        {
+            var wa = ScreenWorkArea();
+            const double m = 24;
+            Left = right ? wa.Right - ActualWidth - m : wa.Left + m;
+            Top = bottom ? wa.Bottom - ActualHeight - m : wa.Top + m;
+            SavePlacement();
+        }
+
+        Rect ScreenWorkArea()
+        {
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            var scr = System.Windows.Forms.Screen.FromHandle(hwnd);
+            var src = PresentationSource.FromVisual(this);
+            double sx = 1, sy = 1;
+            if (src?.CompositionTarget != null) { sx = src.CompositionTarget.TransformFromDevice.M11; sy = src.CompositionTarget.TransformFromDevice.M22; }
+            var w = scr.WorkingArea;
+            return new Rect(w.Left * sx, w.Top * sy, w.Width * sx, w.Height * sy);
+        }
+
+        // ---------- smooth scrolling ----------
+        double scrollTarget = -1;
+        bool scrollHooked;
+
+        void OnSmoothWheel(object sender, MouseWheelEventArgs e)
+        {
+            e.Handled = true;
+            if (scrollTarget < 0 || !scrollHooked) scrollTarget = Scroll.VerticalOffset;
+            // one notch (120) moves about 90 px; touchpads send smaller steps and scroll proportionally
+            scrollTarget = Math.Clamp(scrollTarget - e.Delta * 0.75, 0, Scroll.ScrollableHeight);
+            if (!scrollHooked) { scrollHooked = true; CompositionTarget.Rendering += ScrollFrame; }
+        }
+
+        void ScrollFrame(object sender, EventArgs e)
+        {
+            double cur = Scroll.VerticalOffset, diff = scrollTarget - cur;
+            if (Math.Abs(diff) < 0.5)
+            {
+                Scroll.ScrollToVerticalOffset(scrollTarget);
+                CompositionTarget.Rendering -= ScrollFrame;
+                scrollHooked = false;
+                return;
+            }
+            Scroll.ScrollToVerticalOffset(cur + diff * 0.22); // ease out toward the target
+        }
+
         DispatcherTimer saveTimer;
         void SaveSoon()
         {
@@ -164,6 +217,14 @@ namespace DesktopWeather
             Item("Always on top", () => Place(Placement.OnTop), S.Placement == Placement.OnTop).IsCheckable = false;
             m.Items.Add(new Separator());
             Item("Lock position", () => { S.LockPosition = !S.LockPosition; S.Save(); }, S.LockPosition).IsCheckable = false;
+            var corner = new MenuItem { Header = "Move to corner" };
+            foreach (var (label, r, b) in new[] { ("Top right", true, false), ("Top left", false, false), ("Bottom right", true, true), ("Bottom left", false, true) })
+            {
+                var ci = new MenuItem { Header = label };
+                ci.Click += (_, __) => MoveToCorner(r, b);
+                corner.Items.Add(ci);
+            }
+            m.Items.Add(corner);
             if (placementOnly) return m;
             m.Items.Add(new Separator());
             Item("Refresh now", RefreshNow);
@@ -315,7 +376,7 @@ namespace DesktopWeather
                 var (k, _) = Icons.Kind(h.Icon, h.Short, h.IsDay);
                 var b = new Border
                 {
-                    Width = 52, Margin = new Thickness(0, 0, 4, 0), Padding = new Thickness(0, 6, 0, 6), CornerRadius = new CornerRadius(16),
+                    Margin = new Thickness(2, 0, 2, 4), Padding = new Thickness(0, 6, 0, 6), CornerRadius = new CornerRadius(16),
                     Background = (Brush)FindResource(idx == 0 ? "GlassFillHi" : "GlassFill"), BorderBrush = (Brush)FindResource("GlassLine"), BorderThickness = new Thickness(1),
                     ToolTip = h.Short
                 };
