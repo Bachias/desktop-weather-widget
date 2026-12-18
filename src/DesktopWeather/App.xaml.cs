@@ -1,0 +1,132 @@
+using System;
+using System.Diagnostics;
+using System.Threading;
+using System.Windows;
+using Microsoft.Win32;
+using DesktopWeather.Core;
+using WinForms = System.Windows.Forms;
+
+namespace DesktopWeather
+{
+    public partial class App : Application
+    {
+        Mutex single;
+        WinForms.NotifyIcon tray;
+        MainWindow main;
+        EventWaitHandle showSignal;
+
+        const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        const string RunName = "DesktopWeatherWidget";
+
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            base.OnStartup(e);
+            DispatcherUnhandledException += (_, a) => { Log(a.Exception); a.Handled = true; };
+            AppDomain.CurrentDomain.UnhandledException += (_, a) => Log(a.ExceptionObject as Exception);
+            System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (_, a) => { Log(a.Exception); a.SetObserved(); };
+            single = new Mutex(true, "DesktopWeatherWidget.SingleInstance", out bool first);
+            showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "DesktopWeatherWidget.Show");
+            if (!first)
+            {
+                // Already running: ask the running copy to show itself, then quit.
+                showSignal.Set();
+                Shutdown();
+                return;
+            }
+            var t = new Thread(() =>
+            {
+                while (showSignal.WaitOne()) Dispatcher.BeginInvoke(new Action(ShowWidget));
+            }) { IsBackground = true };
+            t.Start();
+
+            var s = Settings.Load();
+            main = new MainWindow(s);
+            BuildTray();
+            SetStartWithWindows(s.StartWithWindows);
+            main.Show();
+        }
+
+        void BuildTray()
+        {
+            System.Drawing.Icon icon = null;
+            try { icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath); } catch { }
+            tray = new WinForms.NotifyIcon { Icon = icon ?? System.Drawing.SystemIcons.Application, Text = "Desktop Weather", Visible = true };
+            var menu = new WinForms.ContextMenuStrip();
+            menu.Items.Add("Show widget", null, (_, __) => ShowWidget());
+            menu.Items.Add("Hide widget", null, (_, __) => main.Hide());
+            menu.Items.Add("Refresh now", null, (_, __) => main.RefreshNow());
+            menu.Items.Add("Settings", null, (_, __) => { ShowWidget(); main.OpenSettings(false); });
+            menu.Items.Add(new WinForms.ToolStripSeparator());
+            menu.Items.Add("Quit", null, (_, __) => Quit());
+            tray.ContextMenuStrip = menu;
+            tray.MouseClick += (_, a) => { if (a.Button == WinForms.MouseButtons.Left) ToggleWidget(); };
+            tray.BalloonTipClicked += (_, __) => ShowWidget();
+        }
+
+        public void UpdateTrayText(string text)
+        {
+            if (tray == null) return;
+            tray.Text = text.Length > 63 ? text[..63] : text;
+        }
+
+        public void Notify(string title, string body)
+        {
+            try { tray?.ShowBalloonTip(10000, title, body.Length > 250 ? body[..250] : body, WinForms.ToolTipIcon.Warning); } catch { }
+        }
+
+        void ToggleWidget()
+        {
+            if (main.IsVisible) main.Hide(); else ShowWidget();
+        }
+
+        void ShowWidget()
+        {
+            main.Show();
+            main.Activate();
+        }
+
+        public static void SetStartWithWindows(bool on)
+        {
+            try
+            {
+                using var k = Registry.CurrentUser.OpenSubKey(RunKey, true) ?? Registry.CurrentUser.CreateSubKey(RunKey);
+                if (on) k.SetValue(RunName, $"\"{Environment.ProcessPath}\"");
+                else if (k.GetValue(RunName) != null) k.DeleteValue(RunName);
+            }
+            catch { }
+        }
+
+        public static bool Quitting { get; private set; }
+
+        public void Quit()
+        {
+            Quitting = true;
+            if (tray != null) { tray.Visible = false; tray.Dispose(); }
+            main?.SavePlacement();
+            Shutdown();
+        }
+
+        protected override void OnExit(ExitEventArgs e)
+        {
+            if (tray != null) { tray.Visible = false; tray.Dispose(); tray = null; }
+            base.OnExit(e);
+        }
+
+        /// <summary>Errors go to %APPDATA%\DesktopWeatherWidget\error.log instead of closing the widget.</summary>
+        public static void Log(Exception ex)
+        {
+            try
+            {
+                var f = System.IO.Path.Combine(Settings.Folder, "error.log");
+                if (System.IO.File.Exists(f) && new System.IO.FileInfo(f).Length > 200_000) System.IO.File.Delete(f);
+                System.IO.File.AppendAllText(f, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex}\n\n");
+            }
+            catch { }
+        }
+
+        public static void OpenUrl(string url)
+        {
+            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
+        }
+    }
+}
