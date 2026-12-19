@@ -219,7 +219,7 @@
                             <Border Style="{StaticResource Glass}" CornerRadius="16" Padding="10,4">
                                 <StackPanel x:Name="Days"/>
                             </Border>
-                            <TextBlock Style="{StaticResource H3}" Text="Next 24 hours: temperature and rain chance"/>
+                            <TextBlock Style="{StaticResource H3}" Text="Next 24 hours (hover for details)"/>
                             <Border Style="{StaticResource Glass}" Padding="4,6,4,2">
                                 <ui:HourlyChart x:Name="Chart"/>
                             </Border>
