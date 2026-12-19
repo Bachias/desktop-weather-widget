@@ -72,6 +72,7 @@ namespace DesktopWeather
             main = new MainWindow(s);
             BuildTray();
             SetStartWithWindows(s.StartWithWindows);
+            EnsureStartMenuShortcut();
             main.Show();
         }
 
@@ -112,6 +113,27 @@ namespace DesktopWeather
         {
             main.Show();
             main.Activate();
+        }
+
+        /// <summary>Keeps a "Desktop Weather" Start menu entry pointing at this exe, so search finds the right copy.</summary>
+        static void EnsureStartMenuShortcut()
+        {
+            try
+            {
+                var dir = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+                var lnk = System.IO.Path.Combine(dir, "Desktop Weather.lnk");
+                var type = Type.GetTypeFromProgID("WScript.Shell");
+                if (type == null) return;
+                dynamic shell = Activator.CreateInstance(type);
+                dynamic sc = shell.CreateShortcut(lnk);
+                if (System.IO.File.Exists(lnk) && string.Equals((string)sc.TargetPath, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)) return;
+                sc.TargetPath = Environment.ProcessPath;
+                sc.WorkingDirectory = System.IO.Path.GetDirectoryName(Environment.ProcessPath);
+                sc.Description = "Desktop weather widget (National Weather Service)";
+                sc.IconLocation = Environment.ProcessPath + ",0";
+                sc.Save();
+            }
+            catch (Exception ex) { Log(ex); }
         }
 
         public static void SetStartWithWindows(bool on)
