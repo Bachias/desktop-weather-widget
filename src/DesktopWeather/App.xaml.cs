@@ -13,7 +13,24 @@ namespace DesktopWeather
         Mutex single;
         WinForms.NotifyIcon tray;
         MainWindow main;
-        EventWaitHandle showSignal;
+        EventWaitHandle showSignal, quitSignal;
+
+        static string BuildStamp
+        {
+            get
+            {
+                var v = System.Reflection.Assembly.GetExecutingAssembly()
+                    .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false);
+                var s = v.Length > 0 ? ((System.Reflection.AssemblyInformationalVersionAttribute)v[0]).InformationalVersion : "";
+                var i = s.IndexOf('+');
+                return i >= 0 ? s[(i + 1)..] : "";
+            }
+        }
+
+        static string RunningStamp()
+        {
+            try { return System.IO.File.ReadAllText(System.IO.Path.Combine(Settings.Folder, "running.txt")).Trim(); } catch { return ""; }
+        }
 
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string RunName = "DesktopWeatherWidget";
@@ -26,13 +43,25 @@ namespace DesktopWeather
             System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (_, a) => { Log(a.Exception); a.SetObserved(); };
             single = new Mutex(true, "DesktopWeatherWidget.SingleInstance", out bool first);
             showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "DesktopWeatherWidget.Show");
+            quitSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "DesktopWeatherWidget.Quit");
             if (!first)
             {
-                // Already running: ask the running copy to show itself, then quit.
-                showSignal.Set();
-                Shutdown();
-                return;
+                if (string.CompareOrdinal(BuildStamp, RunningStamp()) > 0)
+                {
+                    // A newer build was opened: close the older copy and take over.
+                    quitSignal.Set();
+                    try { first = single.WaitOne(TimeSpan.FromSeconds(10)); } catch (AbandonedMutexException) { first = true; }
+                }
+                if (!first)
+                {
+                    // Same or older build: just show the copy that is already running.
+                    showSignal.Set();
+                    Shutdown();
+                    return;
+                }
             }
+            try { System.IO.File.WriteAllText(System.IO.Path.Combine(Settings.Folder, "running.txt"), BuildStamp); } catch { }
+            new Thread(() => { if (quitSignal.WaitOne()) Dispatcher.BeginInvoke(new Action(Quit)); }) { IsBackground = true }.Start();
             var t = new Thread(() =>
             {
                 while (showSignal.WaitOne()) Dispatcher.BeginInvoke(new Action(ShowWidget));
@@ -101,6 +130,7 @@ namespace DesktopWeather
         public void Quit()
         {
             Quitting = true;
+            try { single?.ReleaseMutex(); } catch { }
             if (tray != null) { tray.Visible = false; tray.Dispose(); }
             main?.SavePlacement();
             Shutdown();
