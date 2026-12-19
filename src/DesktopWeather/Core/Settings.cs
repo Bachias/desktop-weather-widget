@@ -38,6 +38,8 @@ namespace DesktopWeather.Core
         public bool StartWithWindows { get; set; } = true;
         public bool AutoUpdate { get; set; } = true;
         public string RadarMode { get; set; } = "map";
+        /// <summary>Set once the full-detail radar has been switched on for this user.</summary>
+        public bool HiResRadarSeen { get; set; }
         public double? Left { get; set; }
         public double? Top { get; set; }
         public double? Height { get; set; }

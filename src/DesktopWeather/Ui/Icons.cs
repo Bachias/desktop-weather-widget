@@ -53,7 +53,31 @@ namespace DesktopWeather.Ui
 
         static readonly Geometry CloudGeo = G("M20 48h28a10 10 0 0 0 0-20 14 14 0 0 0-27-3 11 11 0 0 0-1 23z");
         static readonly Geometry DropGeo = G("M0 0c-3 4.5-4.2 6.5-4.2 8.4a4.2 4.2 0 0 0 8.4 0C4.2 6.5 3 4.5 0 0z");
-        static readonly Geometry FlakeGeo = G("M0-4.5V4.5M-3.9-2.25L3.9 2.25M-3.9 2.25L3.9-2.25");
+        static readonly Geometry FlakeGeo = MakeFlake(6.5);
+        static readonly Brush SnowCloudFill = Lin((0, "#ffffff"), (.55, "#e3ebf5"), (1, "#a9bad1"));
+        static readonly Brush FlakeEdge = B("#1d4f91");
+
+        /// <summary>A six-armed snowflake with little V branches, centred on 0,0.</summary>
+        static Geometry MakeFlake(double r)
+        {
+            var g = new StreamGeometry();
+            using (var c = g.Open())
+                for (int a = 0; a < 6; a++)
+                {
+                    double th = a * Math.PI / 3, co = Math.Cos(th), si = Math.Sin(th);
+                    c.BeginFigure(new Point(0, 0), false, false);
+                    c.LineTo(new Point(co * r, si * r), true, true);
+                    var p = new Point(co * r * .58, si * r * .58);
+                    foreach (var side in new[] { -1, 1 })
+                    {
+                        double b = th + side * Math.PI / 3.6;
+                        c.BeginFigure(p, false, false);
+                        c.LineTo(new Point(p.X + Math.Cos(b) * r * .38, p.Y + Math.Sin(b) * r * .38), true, true);
+                    }
+                }
+            g.Freeze();
+            return g;
+        }
         static readonly Geometry MoonGeo = G("M40 10a20 20 0 1 0 14 30A16 16 0 0 1 40 10z");
         static readonly Geometry StarGeo = G("M50 14l1.2 2.8 2.8 1.2-2.8 1.2L50 22l-1.2-2.8-2.8-1.2 2.8-1.2z");
         static readonly Geometry BoltGeo = G("M35 33l-9 14h7.5l-4 13 13-17.5H35l5-9.5z");
@@ -69,10 +93,10 @@ namespace DesktopWeather.Ui
         }
 
         // ---------- parts ----------
-        static UIElement Cloud(double tx, double ty, double s, bool dark)
+        static UIElement Cloud(double tx, double ty, double s, bool dark, bool snowy = false)
         {
             var inner = new Canvas { RenderTransform = new TransformGroup { Children = { new ScaleTransform(s, s), new TranslateTransform(tx, ty) } } };
-            inner.Children.Add(new SPath { Data = CloudGeo, Fill = dark ? CloudDark : CloudFill });
+            inner.Children.Add(new SPath { Data = CloudGeo, Fill = dark ? CloudDark : snowy ? SnowCloudFill : CloudFill });
             inner.Children.Add(new SPath { Data = CloudGeo, Stroke = B("#ffffff", .7), StrokeThickness = .8 });
             var bob = new TranslateTransform();
             var outer = new Canvas { RenderTransform = bob };
@@ -155,19 +179,23 @@ namespace DesktopWeather.Ui
             return g;
         }
 
-        static UIElement Flake(double x, double y, double delay)
+        /// <summary>A bold snowflake (white with a dark blue edge so it reads at small sizes) that drifts down and slowly turns.</summary>
+        static UIElement Flake(double x, double y, double delay, double scale = 1)
         {
             var tr = new TranslateTransform();
+            var spin = new RotateTransform();
+            var flake = new Canvas { RenderTransform = new TransformGroup { Children = { spin, new ScaleTransform(scale, scale), new TranslateTransform(x, y) } } };
+            flake.Children.Add(new SPath { Data = FlakeGeo, Stroke = FlakeEdge, StrokeThickness = 4.2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round });
+            flake.Children.Add(new SPath { Data = FlakeGeo, Stroke = Brushes.White, StrokeThickness = 2.2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round });
             var g = new Canvas { RenderTransform = tr };
-            var p = new SPath { Data = FlakeGeo, Stroke = Brushes.White, StrokeThickness = 2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
-            Canvas.SetLeft(p, x); Canvas.SetTop(p, y);
-            g.Children.Add(p);
+            g.Children.Add(flake);
             Animator.Register(Group, t =>
             {
-                var q = ((t + delay) % 2.8) / 2.8;
-                if (q < .5) { var k = q / .5; tr.X = 2.5 * k; tr.Y = -7 + 9 * k; }
-                else { var k = (q - .5) / .5; tr.X = 2.5 - 3.5 * k; tr.Y = 2 + 9 * k; }
-                g.Opacity = q < .25 ? q / .25 : 1 - (q - .25) / .75;
+                var q = ((t + delay) % 3.2) / 3.2;
+                tr.Y = -4 + 8 * q;
+                tr.X = 1.6 * Math.Sin(q * Math.PI * 2);
+                spin.Angle = (t + delay) * 25 % 360;
+                g.Opacity = q < .15 ? .45 + .55 * q / .15 : q > .8 ? 1 - .55 * (q - .8) / .2 : 1;
             });
             return g;
         }
@@ -193,8 +221,12 @@ namespace DesktopWeather.Ui
                     c.Children.Add(Drop(21, 43, Dd())); c.Children.Add(Drop(33, 48, Dd())); c.Children.Add(Drop(45, 43, Dd()));
                     break;
                 case "snow":
-                    c.Children.Add(Cloud(0, -9, 1, false));
-                    c.Children.Add(Flake(21, 48, Fd())); c.Children.Add(Flake(33, 54, Fd())); c.Children.Add(Flake(45, 48, Fd()));
+                    c.Children.Add(Cloud(1, -12, .96, false, true));
+                    c.Children.Add(Flake(19, 47, Fd())); c.Children.Add(Flake(45, 47, Fd())); c.Children.Add(Flake(32, 55, Fd(), 1.1));
+                    break;
+                case "mix":
+                    c.Children.Add(Cloud(1, -12, .96, false, true));
+                    c.Children.Add(Flake(19, 48, Fd())); c.Children.Add(Drop(29, 41, Dd())); c.Children.Add(Flake(45, 48, Fd()));
                     break;
                 case "storm":
                 {
@@ -245,7 +277,9 @@ namespace DesktopWeather.Ui
             string t = (text ?? "").ToLowerInvariant();
             bool Has(params string[] w) => w.Any(x => (c.Length > 0 && c.StartsWith(x)) || t.Contains(x));
             if (Has("tsra", "thunder")) return ("storm", "storm");
-            if (Has("snow", "sleet", "blizzard", "fzra", "freezing", "ice")) return ("snow", "snow");
+            bool wintry = Has("snow", "sleet", "blizzard", "fzra", "freezing", "ice", "flurr");
+            if (wintry && (Has("rain_", "ra_", "sleet", "fzra", "freezing", "mix", "wintry") || (t.Contains("rain") && t.Contains("snow")))) return ("mix", "snow");
+            if (wintry) return ("snow", "snow");
             if (Has("rain", "shower", "drizzle", "hi_shwrs")) return ("rain", "rain");
             if (Has("fog", "haze", "smoke", "dust")) return ("fog", "fog");
             if (Has("ovc", "overcast", "cloudy") && !Has("partly", "mostly sunny", "mostly clear")) return ("cloud", day ? "cloud" : "night");

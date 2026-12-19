@@ -30,6 +30,7 @@ namespace DesktopWeather
         string lastSky = "day", lastText = "";
         double lastWind; double? lastTempF;
         List<RadarFrame> mapFrames, nwsFrames;
+        bool mapIsHiRes, mapShowsSnow;
         int radarIndex;
         RotateTransform refreshSpin;
         static readonly CultureInfo Cul = CultureInfo.CurrentCulture;
@@ -37,6 +38,7 @@ namespace DesktopWeather
         public MainWindow(Settings settings)
         {
             S = settings;
+            if (!S.HiResRadarSeen) { S.RadarMode = "map"; S.HiResRadarSeen = true; S.Save(); }
             InitializeComponent();
             Fx.Mode = "";
             BuildFontTiles();
@@ -451,7 +453,7 @@ namespace DesktopWeather
                 };
                 var sp = new StackPanel();
                 sp.Children.Add(new TextBlock { Text = idx == 0 ? "Now" : HourLabel(h.Start), FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center });
-                var icon = Icons.Make(k, 26); icon.Margin = new Thickness(0, 2, 0, 2);
+                var icon = Icons.Make(k, 32); icon.Margin = new Thickness(0, 2, 0, 2);
                 sp.Children.Add(icon);
                 sp.Children.Add(new TextBlock { Text = R(h.Temp) + "°", FontSize = 14, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center });
                 if (h.Pop is double pop && pop > 0)
@@ -481,14 +483,14 @@ namespace DesktopWeather
             {
                 var x = rows[i];
                 var (k, _) = Icons.Kind(x.k.Icon, x.k.Short, x.k.IsDay);
-                var g = new Grid { Margin = new Thickness(0, 3, 0, 3), MinHeight = 30, Background = Brushes.Transparent };
-                foreach (var w in new[] { new GridLength(42), new GridLength(30), new GridLength(38), new GridLength(34), new GridLength(1, GridUnitType.Star), new GridLength(36) })
+                var g = new Grid { Margin = new Thickness(0, 3, 0, 3), MinHeight = 36, Background = Brushes.Transparent };
+                foreach (var w in new[] { new GridLength(42), new GridLength(40), new GridLength(36), new GridLength(34), new GridLength(1, GridUnitType.Star), new GridLength(36) })
                     g.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
                 var tip = x.k.Name + ": " + x.k.Detailed + (x.n != null ? "\n\n" + x.n.Name + ": " + x.n.Detailed : "");
                 g.ToolTip = new ToolTip { Content = new TextBlock { Text = tip, TextWrapping = TextWrapping.Wrap, MaxWidth = 320 } };
                 void Add(UIElement e, int col) { Grid.SetColumn(e, col); g.Children.Add(e); }
                 Add(new TextBlock { Text = x.name, FontSize = 14, VerticalAlignment = VerticalAlignment.Center }, 0);
-                Add(Icons.Make(k, 26), 1);
+                Add(Icons.Make(k, 36), 1);
                 Add(new TextBlock { Text = x.pop >= 10 ? R(x.pop) + "%" : "", FontSize = 11, FontWeight = FontWeights.Bold, Foreground = Paint.B("#e7f5ff"), VerticalAlignment = VerticalAlignment.Center }, 2);
                 Add(new TextBlock { Text = x.lo != null ? R(x.lo) + "°" : "", FontSize = 14, FontWeight = FontWeights.SemiBold, Opacity = .7, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) }, 3);
                 double lo2 = x.lo ?? x.hi ?? 0, hi2 = x.hi ?? x.lo ?? 0;
@@ -683,12 +685,20 @@ namespace DesktopWeather
             if (S.Loc == null) return;
             double.TryParse(S.Loc.Lat, NumberStyles.Float, CultureInfo.InvariantCulture, out var lat);
             double.TryParse(S.Loc.Lon, NumberStyles.Float, CultureInfo.InvariantCulture, out var lon);
-            var mapT = SafeRadar(() => RadarService.FetchMap(lat, lon));
+            // snow colours only when it is cold enough near the ground for snow to reach it
+            bool snowPossible = lastTempF is double tf ? tf <= 36 : lastSky == "snow";
+            if (lastSky == "snow") snowPossible = true;
+            RadarService.HiResResult hi = null;
+            try { hi = await RadarService.FetchHiRes(lat, lon, S.Loc.Radar, snowPossible); } catch (Exception ex) { App.Log(ex); }
             var nwsT = SafeRadar(() => RadarService.FetchNwsLoop(S.Loc.Radar));
-            var m = await mapT; var n = await nwsT;
-            if (m != null) mapFrames = m;
+            if (hi != null) { mapFrames = hi.Frames; mapIsHiRes = true; mapShowsSnow = hi.ShowsSnow; }
+            else
+            {
+                var m = await SafeRadar(() => RadarService.FetchMap(lat, lon));
+                if (m != null) { mapFrames = m; mapIsHiRes = false; mapShowsSnow = false; }
+            }
+            var n = await nwsT;
             if (n != null) nwsFrames = n;
-            if (mapFrames == null && nwsFrames != null && S.RadarMode != "nws") { S.RadarMode = "nws"; TabMap.IsChecked = false; TabNws.IsChecked = true; }
             ShowRadar();
         }
 
@@ -706,11 +716,14 @@ namespace DesktopWeather
         void ShowRadar()
         {
             radarTimer.Stop();
-            bool nws = S.RadarMode == "nws";
+            bool nws = UsingNws;
             TabMap.IsChecked = !nws; TabNws.IsChecked = nws;
             var id = (S.Loc?.Radar ?? "").ToUpperInvariant();
-            RadarH.Text = nws && id.Length > 0 ? $"Radar {id}" : "Radar";
+            RadarH.Text = id.Length > 0 && (nws || mapIsHiRes) ? $"Radar {id}" : "Radar";
+            RadarCreditText.Text = mapIsHiRes ? "NWS · © OpenStreetMap · CARTO" : "© OpenStreetMap · CARTO · RainViewer";
+            BuildRadarKey();
             var frames = nws ? nwsFrames : mapFrames;
+            RadarKey.Visibility = !nws && mapIsHiRes && frames != null ? Visibility.Visible : Visibility.Collapsed;
             RadarCredit.Visibility = !nws && frames != null ? Visibility.Visible : Visibility.Collapsed;
             RadarLink.Visibility = nws && frames != null ? Visibility.Visible : Visibility.Collapsed;
             RadarTsBox.Visibility = !nws && frames != null ? Visibility.Visible : Visibility.Collapsed;
@@ -727,9 +740,26 @@ namespace DesktopWeather
             if (Animator.IsRunning) { radarIndex = 0; StepRadar(); }
         }
 
+        /// <summary>The NWS loop shows when picked, or while the map has nothing to show yet.</summary>
+        bool UsingNws => S.RadarMode == "nws" || (mapFrames == null && nwsFrames != null);
+
+        void BuildRadarKey()
+        {
+            RadarKeyRow.Children.Clear();
+            void Item(string label, params string[] cols)
+            {
+                var sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 8, 0) };
+                foreach (var c in cols) sp.Children.Add(new Border { Width = 7, Height = 9, Background = Paint.B(c), Margin = new Thickness(0, 0, 1, 0) });
+                sp.Children.Add(new TextBlock { Text = label, FontSize = 10, Margin = new Thickness(3, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+                RadarKeyRow.Children.Add(sp);
+            }
+            Item("Rain", "#38b34f", "#f2dd3c", "#e8452c");
+            if (mapShowsSnow) { Item("Mix", "#ff94cb", "#e0479e"); Item("Snow", "#8cc8ff", "#2563eb"); }
+        }
+
         void DrawRadarFrame()
         {
-            var frames = S.RadarMode == "nws" ? nwsFrames : mapFrames;
+            var frames = UsingNws ? nwsFrames : mapFrames;
             if (frames == null || frames.Count == 0) return;
             radarIndex = Math.Clamp(radarIndex, 0, frames.Count - 1);
             var f = frames[radarIndex];
@@ -740,7 +770,7 @@ namespace DesktopWeather
         void StepRadar()
         {
             radarTimer.Stop();
-            var frames = S.RadarMode == "nws" ? nwsFrames : mapFrames;
+            var frames = UsingNws ? nwsFrames : mapFrames;
             if (frames == null || frames.Count == 0) return;
             if (!Animator.IsRunning)
             {
@@ -750,8 +780,7 @@ namespace DesktopWeather
             }
             DrawRadarFrame();
             bool lastFrame = radarIndex == frames.Count - 1;
-            radarTimer.Interval = S.RadarMode == "nws" ? frames[radarIndex].Delay : TimeSpan.FromMilliseconds(lastFrame ? 1800 : 450);
-            if (S.RadarMode != "nws" && lastFrame) radarTimer.Interval = TimeSpan.FromMilliseconds(1800);
+            radarTimer.Interval = UsingNws ? frames[radarIndex].Delay : TimeSpan.FromMilliseconds(lastFrame ? 1800 : 450);
             radarIndex = (radarIndex + 1) % frames.Count;
             radarTimer.Start();
         }
