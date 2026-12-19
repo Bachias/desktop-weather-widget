@@ -12,8 +12,13 @@ namespace DesktopWeather.Ui
     {
         public static Color C(string hex) => (Color)ColorConverter.ConvertFromString(hex);
         public static SolidColorBrush B(string hex, double op = 1) { var b = new SolidColorBrush(C(hex)) { Opacity = op }; b.Freeze(); return b; }
-        public static readonly Typeface Face = new(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
-        public static readonly Typeface Bold = new(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+        public static Typeface Face { get; private set; } = new(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+        public static Typeface Bold { get; private set; } = new(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+        public static void SetFont(FontFamily f)
+        {
+            Face = new(f, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+            Bold = new(f, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
+        }
         public static FormattedText Text(Visual v, string s, double size, Brush b, bool bold = false) =>
             new(s, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, bold ? Bold : Face, size, b, VisualTreeHelper.GetDpi(v).PixelsPerDip);
     }

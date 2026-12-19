@@ -38,6 +38,8 @@ namespace DesktopWeather
             S = settings;
             InitializeComponent();
             Fx.Mode = "";
+            BuildFontTiles();
+            ApplyFont(S.Font);
 
             // size and position: first run goes to the top-right of the main screen
             var wa = SystemParameters.WorkArea;
@@ -70,7 +72,11 @@ namespace DesktopWeather
             BHide.Click += (_, __) => Hide();
             BPin.Click += (_, __) => { var m = BuildMenu(true); m.PlacementTarget = BPin; m.Placement = PlacementMode.Bottom; m.IsOpen = true; };
             SaveBtn.Click += async (_, __) => await SaveSettings();
-            CancelBtn.Click += (_, __) => Panel.Visibility = Visibility.Collapsed;
+            CancelBtn.Click += (_, __) =>
+            {
+                Panel.Visibility = Visibility.Collapsed;
+                if (pickedFont != S.Font) { ApplyFont(S.Font); if (last != null) Render(last, false); }
+            };
             QuitBtn.Click += (_, __) => ((App)Application.Current).Quit();
             UpdateNowBtn.Click += async (_, __) => { UpdateNowBtn.IsEnabled = false; PanelMsg.Text = "Checking for updates…"; PanelMsg.Text = await ((App)Application.Current).CheckForUpdate(true); UpdateNowBtn.IsEnabled = true; };
             TabMap.Click += (_, __) => { S.RadarMode = "map"; S.Save(); ShowRadar(); };
@@ -667,6 +673,51 @@ namespace DesktopWeather
         }
         static string TagOf(ComboBox box) => (box.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
 
+        // ---------- fonts ----------
+        string pickedFont = "segoe";
+
+        void BuildFontTiles()
+        {
+            foreach (var c in FontChoices.All)
+            {
+                var face = FontChoices.Display(c.Key);
+                var body = FontChoices.Body(c.Key);
+                var sp = new StackPanel();
+                var big = new TextBlock { FontFamily = face, FontSize = 30, FontWeight = FontWeights.ExtraBold };
+                big.Inlines.Add("72°");
+                big.Inlines.Add(new System.Windows.Documents.Run(" Sunny") { FontSize = 13, FontWeight = FontWeights.SemiBold });
+                sp.Children.Add(big);
+                sp.Children.Add(new TextBlock { Text = c.Name, FontFamily = body, FontSize = 13, FontWeight = FontWeights.Bold });
+                sp.Children.Add(new TextBlock { Text = c.Blurb, FontFamily = body, FontSize = 11, Opacity = .8, TextWrapping = TextWrapping.Wrap });
+                var tile = new RadioButton { Content = sp, Tag = c.Key, GroupName = "font", Style = (Style)FindResource("FontTile") };
+                tile.Checked += (_, __) =>
+                {
+                    var key = (string)tile.Tag;
+                    if (key == pickedFont) return;
+                    ApplyFont(key);
+                    if (last != null) Render(last, false);
+                };
+                FontGrid.Children.Add(tile);
+            }
+        }
+
+        void CheckFontTile(string key)
+        {
+            key = FontChoices.Get(key).Key;
+            foreach (RadioButton r in FontGrid.Children)
+                if ((string)r.Tag == key) r.IsChecked = true;
+        }
+
+        /// <summary>Switch the whole widget (text, big temperature and chart labels) to a font choice.</summary>
+        void ApplyFont(string key)
+        {
+            pickedFont = FontChoices.Get(key).Key;
+            FontFamily = FontChoices.Body(pickedFont);
+            TempText.FontFamily = FontChoices.Display(pickedFont);
+            Paint.SetFont(FontFamily);
+            CheckFontTile(pickedFont);
+        }
+
         public void OpenSettings(bool first)
         {
             Panel.Visibility = Visibility.Visible;
@@ -679,6 +730,7 @@ namespace DesktopWeather
             Select(SizeBox, S.Scale.ToString(CultureInfo.InvariantCulture));
             Select(AnimForBox, S.AnimateMinutes.ToString(CultureInfo.InvariantCulture));
             Select(SceneBox, S.Scene ?? "auto");
+            CheckFontTile(S.Font);
             AnimBox.IsChecked = S.Animate;
             HoliBox.IsChecked = S.Holidays;
             NotifyBox.IsChecked = S.NotifyAlerts;
@@ -702,6 +754,7 @@ namespace DesktopWeather
             S.StartWithWindows = StartBox.IsChecked == true;
             S.AutoUpdate = UpdateBox.IsChecked == true;
             S.Scene = TagOf(SceneBox);
+            S.Font = pickedFont;
             App.SetStartWithWindows(S.StartWithWindows);
             if (Enum.TryParse<Placement>(TagOf(PlaceBox), out var p) && p != S.Placement) { S.Placement = p; pin.Apply(p); }
             var scale = double.Parse(TagOf(SizeBox), CultureInfo.InvariantCulture);
