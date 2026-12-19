@@ -27,6 +27,7 @@ namespace DesktopWeather
             {
                 var v = await Updater.CheckAndInstall();
                 if (v == null) return $"You have the latest version ({Updater.Current.ToString(3)}).";
+                Activity($"Installed update {v.ToString(3)}; restarting");
                 tray?.ShowBalloonTip(5000, "Desktop Weather updated", $"Restarting with version {v.ToString(3)}.", WinForms.ToolTipIcon.Info);
                 Updater.Relaunch();
                 return $"Installing version {v.ToString(3)}…";
@@ -75,7 +76,9 @@ namespace DesktopWeather
                 {
                     // A newer build was opened: close the older copy and take over.
                     quitSignal.Set();
-                    try { first = single.WaitOne(TimeSpan.FromSeconds(10)); } catch (AbandonedMutexException) { first = true; }
+                    Activity($"Newer build {BuildStamp} asking running build {RunningStamp()} to close");
+                    try { first = single.WaitOne(TimeSpan.FromSeconds(30)); } catch (AbandonedMutexException) { first = true; }
+                    if (!first) Activity("Older build did not close in time; showing it instead");
                 }
                 if (!first)
                 {
@@ -86,6 +89,7 @@ namespace DesktopWeather
                 }
             }
             try { System.IO.File.WriteAllText(System.IO.Path.Combine(Settings.Folder, "running.txt"), BuildStamp); } catch { }
+            Activity($"Started version {Updater.Current.ToString(3)} (build {BuildStamp}) from {Environment.ProcessPath}");
             new Thread(() => { if (quitSignal.WaitOne()) Dispatcher.BeginInvoke(new Action(Quit)); }) { IsBackground = true }.Start();
             var t = new Thread(() =>
             {
@@ -183,9 +187,10 @@ namespace DesktopWeather
         public void Quit()
         {
             Quitting = true;
+            Activity("Quit");
             try { single?.ReleaseMutex(); } catch { }
             if (tray != null) { tray.Visible = false; tray.Dispose(); }
-            main?.SavePlacement();
+            main?.SaveSize();
             Shutdown();
         }
 
@@ -203,6 +208,18 @@ namespace DesktopWeather
                 var f = System.IO.Path.Combine(Settings.Folder, "error.log");
                 if (System.IO.File.Exists(f) && new System.IO.FileInfo(f).Length > 200_000) System.IO.File.Delete(f);
                 System.IO.File.AppendAllText(f, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {ex}\n\n");
+            }
+            catch { }
+        }
+
+        /// <summary>A short history of starts, updates and quits in activity.log, to diagnose problems later.</summary>
+        public static void Activity(string line)
+        {
+            try
+            {
+                var f = System.IO.Path.Combine(Settings.Folder, "activity.log");
+                if (System.IO.File.Exists(f) && new System.IO.FileInfo(f).Length > 100_000) System.IO.File.Delete(f);
+                System.IO.File.AppendAllText(f, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {line}\n");
             }
             catch { }
         }

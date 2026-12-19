@@ -42,6 +42,8 @@ namespace DesktopWeather.Core
         public double? Top { get; set; }
         public double? Height { get; set; }
         public double? Width { get; set; }
+        /// <summary>The monitor the widget was last placed on by the user (e.g. \\.\DISPLAY1).</summary>
+        public string Monitor { get; set; }
         public List<string> SeenAlerts { get; set; } = new();
 
         static readonly JsonSerializerOptions Opts = new() { WriteIndented = true };

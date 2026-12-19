@@ -102,9 +102,10 @@ namespace DesktopWeather
             SystemEvents.PowerModeChanged += (_, e) =>
             {
                 if (e.Mode == PowerModes.Resume)
-                    Dispatcher.BeginInvoke(async () => { await Task.Delay(8000); _ = Refresh(); });
+                    Dispatcher.BeginInvoke(async () => { await Task.Delay(8000); RestoreHome(); _ = Refresh(); });
             };
-            LocationChanged += (_, __) => SaveSoon();
+            // Position is saved only when you move the widget yourself, so Windows shuffling windows
+            // between monitors (sleep, monitor off, resolution change) never overwrites your spot.
             SizeChanged += (_, __) => SaveSoon();
 
             Loaded += OnLoaded;
@@ -117,8 +118,28 @@ namespace DesktopWeather
             pin.Apply(S.Placement);
         }
 
+        /// <summary>Keep the whole widget on the screen it is on (it can hang below the taskbar after a resolution or monitor change).</summary>
+        void FitToScreen()
+        {
+            if (WindowState != WindowState.Normal) return;
+            var wa = ScreenWorkArea();
+            if (wa.Width <= 0 || wa.Height <= 0) return;
+            if (Height > wa.Height - 16) Height = wa.Height - 16;
+            if (Width > wa.Width - 16) Width = wa.Width - 16;
+            if (Top + Height > wa.Bottom - 8) Top = Math.Max(wa.Top + 8, wa.Bottom - Height - 8);
+            if (Top < wa.Top) Top = wa.Top + 8;
+            if (Left + Width > wa.Right) Left = Math.Max(wa.Left + 8, wa.Right - Width - 8);
+            if (Left < wa.Left) Left = wa.Left + 8;
+        }
+
         void OnLoaded(object sender, RoutedEventArgs e)
         {
+            FitToScreen();
+            SystemEvents.DisplaySettingsChanged += (_, __) => Dispatcher.BeginInvoke(async () => { await Task.Delay(3000); RestoreHome(); EnsureOnScreen(); FitToScreen(); });
+            homeTimer.Tick += (_, __) => RestoreHome();
+            homeTimer.Start();
+            if (string.IsNullOrEmpty(S.Monitor) && S.Left != null) { S.Monitor = CurrentScreen()?.DeviceName; S.Save(); }
+            else RestoreHome();
             Animator.Configure(S.Animate, S.AnimateMinutes);
             last = WeatherData.LoadCache();
             if (last != null) Render(last, false); else ApplyLook(null, null);
@@ -195,11 +216,12 @@ namespace DesktopWeather
             Scroll.ScrollToVerticalOffset(cur + diff * 0.22); // ease out toward the target
         }
 
+        readonly DispatcherTimer homeTimer = new() { Interval = TimeSpan.FromMinutes(1) };
         DispatcherTimer saveTimer;
         void SaveSoon()
         {
             if (!IsLoaded) return;
-            saveTimer ??= new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, __) => { saveTimer.Stop(); SavePlacement(); }, Dispatcher);
+            saveTimer ??= new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, __) => { saveTimer.Stop(); SaveSize(); }, Dispatcher);
             saveTimer.Stop(); saveTimer.Start();
         }
 
@@ -207,7 +229,32 @@ namespace DesktopWeather
         {
             if (WindowState != WindowState.Normal) return;
             S.Left = Left; S.Top = Top; S.Width = Width; S.Height = Height;
+            S.Monitor = CurrentScreen()?.DeviceName;
             S.Save();
+        }
+
+        public void SaveSize()
+        {
+            if (WindowState != WindowState.Normal || !IsLoaded) return;
+            S.Width = Width; S.Height = Height;
+            S.Save();
+        }
+
+        System.Windows.Forms.Screen CurrentScreen()
+        {
+            var h = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            return h == IntPtr.Zero ? null : System.Windows.Forms.Screen.FromHandle(h);
+        }
+
+        /// <summary>If Windows moved the widget to another monitor and its own monitor is back, put it back.</summary>
+        void RestoreHome()
+        {
+            if (S.Left == null || S.Top == null || string.IsNullOrEmpty(S.Monitor) || WindowState != WindowState.Normal) return;
+            if (!System.Windows.Forms.Screen.AllScreens.Any(sc => sc.DeviceName == S.Monitor)) return; // home monitor is off: stay put for now
+            if (CurrentScreen()?.DeviceName == S.Monitor && Math.Abs(Left - S.Left.Value) < 2 && Math.Abs(Top - S.Top.Value) < 2) return;
+            Left = S.Left.Value; Top = S.Top.Value;
+            FitToScreen();
+            App.Activity($"Moved widget back to its monitor {S.Monitor}");
         }
 
         ContextMenu BuildMenu(bool placementOnly = false)
