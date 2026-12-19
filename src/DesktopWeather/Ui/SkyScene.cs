@@ -119,6 +119,11 @@ namespace DesktopWeather.Ui
         static readonly Color SunGlow = Color.FromRgb(0xff, 0xd8, 0x6b);
         static readonly Color Gold = Color.FromRgb(0xff, 0x9a, 0x3c);
         static readonly Color Rose = Color.FromRgb(0xe8, 0x5d, 0x8c);
+        static readonly (double k, double r, Color c, double a)[] Flares =
+        {
+            (.38, 10, Color.FromRgb(0xff, 0xe0, 0x8a), .22), (.62, 22, Color.FromRgb(0x9b, 0xe8, 0xff), .12),
+            (.85, 7, Color.FromRgb(0xd0, 0xbf, 0xff), .25), (1.05, 40, Color.FromRgb(0xff, 0xc0, 0x78), .08), (1.5, 15, Color.FromRgb(0x8c, 0xe9, 0x9a), .14),
+        };
         static readonly Color NightBlue = Color.FromRgb(0x05, 0x0a, 0x24);
 
         static RadialGradientBrush Glow(Color c, double a0, double a1 = 0, double mid = .45)
@@ -216,6 +221,25 @@ namespace DesktopWeather.Ui
                 dc.DrawEllipse(Glow(SunGlow, .55 * vis), null, c, 62 * pulse, 62 * pulse);
                 var core = new RadialGradientBrush(A(White, vis), A(golden > .3 ? Gold : SunGlow, vis)) { GradientOrigin = new Point(.4, .35) };
                 dc.DrawEllipse(core, null, c, 20, 20);
+
+                // lens flare: a soft horizontal streak through the sun and ghost rings along the line to the card centre
+                if (vis > .35 && alt > 2)
+                {
+                    double fl = (vis - .35) / .65 * pulse;
+                    var streak = new LinearGradientBrush { StartPoint = new Point(0, .5), EndPoint = new Point(1, .5) };
+                    streak.GradientStops.Add(new GradientStop(A(SunCore, 0), 0));
+                    streak.GradientStops.Add(new GradientStop(A(White, .35 * fl), .5));
+                    streak.GradientStops.Add(new GradientStop(A(SunCore, 0), 1));
+                    dc.DrawRectangle(streak, null, new Rect(x - W * .55, y - 1, W * 1.1, 2));
+                    var axis = new Vector(W * .5 - x, H * .42 - y);
+                    double sway = Animator.IsRunning ? Math.Sin(animT * .5) * .03 : 0;
+                    foreach (var (k, r, col, a) in Flares)
+                    {
+                        var p = c + axis * (k + sway * k);
+                        dc.DrawEllipse(Glow(col, a * fl, 0, .7), null, p, r, r);
+                    }
+                    dc.DrawEllipse(null, new Pen(new SolidColorBrush(A(Color.FromRgb(0xb2, 0xf2, 0xbb), .10 * fl)), 1.5), c + axis * 1.25, 34, 34);
+                }
             }
 
             // moon, in its real phase, at the top right
