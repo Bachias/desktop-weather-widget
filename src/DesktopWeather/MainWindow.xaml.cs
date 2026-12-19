@@ -28,6 +28,7 @@ namespace DesktopWeather
         DateTime nextAt = DateTime.MinValue;
         bool busy;
         string lastSky = "day", lastText = "";
+        double lastWind; double? lastTempF;
         List<RadarFrame> mapFrames, nwsFrames;
         int radarIndex;
         RotateTransform refreshSpin;
@@ -40,6 +41,7 @@ namespace DesktopWeather
             Fx.Mode = "";
             BuildFontTiles();
             ApplyFont(S.Font);
+            Fx.ShakeTarget = Main;
 
             // size and position: first run goes to the top-right of the main screen
             var wa = SystemParameters.WorkArea;
@@ -450,11 +452,27 @@ namespace DesktopWeather
             }
 
             RenderModels(d, rows.Select(x => (x.k, x.hi)).ToList());
+            lastWind = wind ?? MaxNumber(h0?.Wind);
+            lastTempF = tF;
+            // a little show each time fresh weather arrives
+            Theater.CountTo(TempText, tF);
+            Theater.Pop(BigIcon, .1);
+            Theater.Cascade(Hours, .2, .04);
+            Theater.Cascade(Days, .45, .035);
             ApplyLook(sky, text);
             RenderAlerts(d.Alerts, live);
             var when = o?.Time?.LocalDateTime ?? d.FetchedAt;
             UpdText.Text = $"NWS{(o != null ? " " + o.Station : "")} · observed {when.ToString("h:mm tt", Cul)}";
             UpdText.ToolTip = $"Updated {d.FetchedAt.ToString("h:mm tt", Cul)}. Source: National Weather Service (weather.gov), Open-Meteo.";
+        }
+
+        /// <summary>Largest number in a forecast wind string such as "5 to 15 mph".</summary>
+        static double MaxNumber(string s)
+        {
+            double best = 0;
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(s ?? "", @"\d+"))
+                best = Math.Max(best, double.Parse(m.Value, CultureInfo.InvariantCulture));
+            return best;
         }
 
         static string Hm(string t)
@@ -561,18 +579,22 @@ namespace DesktopWeather
             string season = Looks.SeasonOf(now), skyNow = lastSky, holiday = S.Holidays ? Looks.HolidayOf(now) : "";
             var pv = S.Scene ?? "auto";
             if (pv is "winter" or "spring" or "summer" or "fall") { season = pv; holiday = ""; if (skyNow is not ("day" or "night")) skyNow = "day"; }
-            if (pv is "snow" or "rain" or "storm") skyNow = pv;
+            if (pv is "snow" or "rain" or "storm" or "fog" or "hot") skyNow = pv;
+            if (pv == "hot") season = "summer";
+            if (pv == "windy") { season = "fall"; holiday = ""; skyNow = "day"; }
+            if (pv == "fireflies") { season = "summer"; holiday = ""; skyNow = "night"; }
             if (pv == "christmas") { holiday = "christmas"; season = "winter"; }
             if (pv == "newyear") { holiday = "newyear"; season = "winter"; skyNow = "night"; }
 
             // day / night scene: real sun position and moon phase, dimmed by clouds
-            Sky.Preview = pv is "day" or "night" or "dusk" ? pv : "auto";
+            Sky.Preview = pv is "day" or "night" or "dusk" ? pv : pv == "fireflies" ? "night" : pv is "windy" or "hot" ? "day" : "auto";
             if (pv == "day") skyNow = "day";
             if (pv is "night" or "dusk") skyNow = "night";
             if (pv == "dusk") { Sky.Preview = "dusk"; skyNow = "day"; }
             if (S.Loc != null && double.TryParse(S.Loc.Lat, NumberStyles.Float, CultureInfo.InvariantCulture, out var la) && double.TryParse(S.Loc.Lon, NumberStyles.Float, CultureInfo.InvariantCulture, out var lo2))
                 Sky.SetLocation(la, lo2);
-            Sky.Cloud = pv is "day" or "night" or "dusk" ? 0
+            Sky.Cloud = pv is "day" or "night" or "dusk" or "fireflies" or "hot" ? 0
+                : pv == "windy" ? .45
                 : skyNow is "rain" or "storm" or "snow" or "fog" ? 1
                 : last?.CloudCover is double cc ? cc / 100
                 : skyNow == "cloud" ? .9 : .2;
@@ -590,6 +612,22 @@ namespace DesktopWeather
             GreetText.Text = greet;
             GreetText.Visibility = greet.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             Fx.Mode = !S.Animate ? "" : holiday == "newyear" ? "fireworks" : skyNow is "snow" or "rain" or "storm" ? skyNow : "";
+
+            // clouds, mist, leaves, petals, fireflies, heat, and rain or frost on the glass
+            double night = Sky.NightAmount;
+            double windNow = pv == "windy" ? 28 : pv == "auto" ? lastWind : 6;
+            bool precip = skyNow is "rain" or "storm" or "snow";
+            string amb = !S.Animate || precip || holiday == "newyear" ? ""
+                : skyNow == "hot" || (pv == "auto" && lastTempF >= 95) ? "heat"
+                : season == "fall" && night < .5 ? "leaves"
+                : season == "spring" && night < .5 ? "petals"
+                : season == "summer" && night > .6 && Sky.Cloud < .7 && (pv == "fireflies" || (lastTempF ?? 70) >= 60) ? "fireflies"
+                : "";
+            Fx.SetAmbient(amb, S.Animate ? windNow : 0);
+            double dark = skyNow == "storm" ? 1 : skyNow == "rain" ? .65 : skyNow == "snow" ? .3 : skyNow == "cloud" ? .25 : 0;
+            Clouds.Set(skyNow == "fog" ? .3 : Sky.Cloud, dark, night, windNow, skyNow == "fog");
+            Pane.Mode = !S.Animate ? "" : skyNow is "rain" or "storm" ? skyNow
+                : skyNow == "snow" || (pv == "auto" && lastTempF <= 20) ? "frost" : "";
         }
 
         // ---------- radar ----------

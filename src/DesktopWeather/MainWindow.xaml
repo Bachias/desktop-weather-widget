@@ -168,6 +168,7 @@
                     </Ellipse.Fill>
                 </Ellipse>
                 <ui:SkyScene x:Name="Sky"/>
+                <ui:CloudDeck x:Name="Clouds"/>
                 <Grid x:Name="DecoHost" IsHitTestVisible="False"/>
                 <ui:FxLayer x:Name="Fx"/>
 
@@ -285,6 +286,8 @@
                         </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
+                <!-- raindrops and frost on the "glass" -->
+                <ui:GlassLayer x:Name="Pane"/>
 
                 <!-- settings panel -->
                 <Border x:Name="Panel" Background="#F00A1223" Visibility="Collapsed">
@@ -351,6 +354,10 @@
                                 <ComboBoxItem Tag="snow">Snow</ComboBoxItem>
                                 <ComboBoxItem Tag="rain">Rain</ComboBoxItem>
                                 <ComboBoxItem Tag="storm">Thunderstorm</ComboBoxItem>
+                                <ComboBoxItem Tag="fog">Fog</ComboBoxItem>
+                                <ComboBoxItem Tag="windy">Windy fall day</ComboBoxItem>
+                                <ComboBoxItem Tag="fireflies">Summer night with fireflies</ComboBoxItem>
+                                <ComboBoxItem Tag="hot">Heat wave</ComboBoxItem>
                                 <ComboBoxItem Tag="christmas">Christmas</ComboBoxItem>
                                 <ComboBoxItem Tag="newyear">New Year</ComboBoxItem>
                             </ComboBox>
