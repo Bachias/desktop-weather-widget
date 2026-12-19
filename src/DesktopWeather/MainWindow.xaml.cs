@@ -260,6 +260,7 @@ namespace DesktopWeather
                 d.SaveCache();
                 Render(d, true);
                 _ = RefreshRadar();
+                _ = RefreshBanner();
             }
             catch (Exception ex)
             {
@@ -604,6 +605,12 @@ namespace DesktopWeather
             if (n != null) nwsFrames = n;
             if (mapFrames == null && nwsFrames != null && S.RadarMode != "nws") { S.RadarMode = "nws"; TabMap.IsChecked = false; TabNws.IsChecked = true; }
             ShowRadar();
+        }
+
+        async Task RefreshBanner()
+        {
+            try { Banner.SetItems(await Statements.Load(S.Loc)); }
+            catch (Exception ex) { App.Log(ex); }
         }
 
         static async Task<List<RadarFrame>> SafeRadar(Func<Task<List<RadarFrame>>> f)

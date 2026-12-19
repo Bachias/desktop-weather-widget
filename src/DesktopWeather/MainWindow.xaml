@@ -197,6 +197,7 @@
 
                     <!-- footer -->
                     <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                        <ui:Ticker x:Name="Banner" Margin="0,0,0,6"/>
                         <Grid TextElement.FontSize="11" Opacity=".85">
                             <TextBlock x:Name="UpdText" Text="Source: National Weather Service" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" Margin="0,0,90,0"/>
                             <TextBlock x:Name="NextText" HorizontalAlignment="Right"/>
