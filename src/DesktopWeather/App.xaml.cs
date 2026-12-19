@@ -14,6 +14,31 @@ namespace DesktopWeather
         WinForms.NotifyIcon tray;
         MainWindow main;
         EventWaitHandle showSignal, quitSignal;
+        System.Windows.Threading.DispatcherTimer updateTimer;
+        bool updating;
+
+        /// <summary>Checks GitHub for a newer release and installs it. Returns a short status for the user.</summary>
+        public async System.Threading.Tasks.Task<string> CheckForUpdate(bool manual)
+        {
+            if (updating) return "Already checking for updates…";
+            if (!manual && !main.AutoUpdateEnabled) return "";
+            updating = true;
+            try
+            {
+                var v = await Updater.CheckAndInstall();
+                if (v == null) return $"You have the latest version ({Updater.Current.ToString(3)}).";
+                tray?.ShowBalloonTip(5000, "Desktop Weather updated", $"Restarting with version {v.ToString(3)}.", WinForms.ToolTipIcon.Info);
+                Updater.Relaunch();
+                return $"Installing version {v.ToString(3)}…";
+            }
+            catch (Exception ex)
+            {
+                Log(ex);
+                Updater.CleanUp();
+                return "Could not check for updates right now.";
+            }
+            finally { updating = false; }
+        }
 
         static string BuildStamp
         {
@@ -73,6 +98,11 @@ namespace DesktopWeather
             BuildTray();
             SetStartWithWindows(s.StartWithWindows);
             EnsureStartMenuShortcut();
+            Updater.CleanUp();
+            updateTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromHours(6) };
+            updateTimer.Tick += async (_, __) => await CheckForUpdate(false);
+            updateTimer.Start();
+            Dispatcher.BeginInvoke(new Action(async () => { await System.Threading.Tasks.Task.Delay(TimeSpan.FromMinutes(1)); await CheckForUpdate(false); }));
             main.Show();
         }
 
@@ -80,12 +110,13 @@ namespace DesktopWeather
         {
             System.Drawing.Icon icon = null;
             try { icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath); } catch { }
-            tray = new WinForms.NotifyIcon { Icon = icon ?? System.Drawing.SystemIcons.Application, Text = "Desktop Weather", Visible = true };
+            tray = new WinForms.NotifyIcon { Icon = icon ?? System.Drawing.SystemIcons.Application, Text = "Desktop Weather " + Updater.Current.ToString(3), Visible = true };
             var menu = new WinForms.ContextMenuStrip();
             menu.Items.Add("Show widget", null, (_, __) => ShowWidget());
             menu.Items.Add("Hide widget", null, (_, __) => main.Hide());
             menu.Items.Add("Refresh now", null, (_, __) => main.RefreshNow());
             menu.Items.Add("Settings", null, (_, __) => { ShowWidget(); main.OpenSettings(false); });
+            menu.Items.Add("Check for updates", null, async (_, __) => { var msg = await CheckForUpdate(true); tray.ShowBalloonTip(4000, "Desktop Weather", msg, WinForms.ToolTipIcon.Info); });
             menu.Items.Add(new WinForms.ToolStripSeparator());
             menu.Items.Add("Quit", null, (_, __) => Quit());
             tray.ContextMenuStrip = menu;

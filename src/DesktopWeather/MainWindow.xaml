@@ -307,6 +307,11 @@
                             <CheckBox x:Name="NotifyBox" Content="Pop up a notification for new alerts"/>
                             <CheckBox x:Name="LockBox" Content="Lock position (no dragging)"/>
                             <CheckBox x:Name="StartBox" Content="Start with Windows"/>
+                            <CheckBox x:Name="UpdateBox" Content="Install updates automatically"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <TextBlock x:Name="VersionText" FontSize="12" Opacity=".75" VerticalAlignment="Center"/>
+                                <Button x:Name="UpdateNowBtn" Style="{StaticResource Ghost}" Content="Check for updates" MinHeight="30" FontSize="12" Padding="10,0" Margin="10,0,0,0"/>
+                            </StackPanel>
                             <TextBlock Style="{StaticResource Field}" Text="Preview a look"/>
                             <ComboBox x:Name="SceneBox">
                                 <ComboBoxItem Tag="auto">Automatic (season and weather)</ComboBoxItem>

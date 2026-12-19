@@ -72,6 +72,7 @@ namespace DesktopWeather
             SaveBtn.Click += async (_, __) => await SaveSettings();
             CancelBtn.Click += (_, __) => Panel.Visibility = Visibility.Collapsed;
             QuitBtn.Click += (_, __) => ((App)Application.Current).Quit();
+            UpdateNowBtn.Click += async (_, __) => { UpdateNowBtn.IsEnabled = false; PanelMsg.Text = "Checking for updates…"; PanelMsg.Text = await ((App)Application.Current).CheckForUpdate(true); UpdateNowBtn.IsEnabled = true; };
             TabMap.Click += (_, __) => { S.RadarMode = "map"; S.Save(); ShowRadar(); };
             TabNws.Click += (_, __) => { S.RadarMode = "nws"; S.Save(); ShowRadar(); };
             RadarLink.MouseLeftButtonUp += (_, __) => App.OpenUrl($"https://radar.weather.gov/station/{(S.Loc?.Radar ?? "").ToLowerInvariant()}/standard");
@@ -230,6 +231,7 @@ namespace DesktopWeather
             Item("Refresh now", RefreshNow);
             Item("Play animations", Animator.Kick);
             Item("Settings", () => OpenSettings(false));
+            Item("Check for updates", async () => { var msg = await ((App)Application.Current).CheckForUpdate(true); ((App)Application.Current).Notify("Desktop Weather", msg); });
             Item("Hide to tray", Hide);
             Item("Quit", () => ((App)Application.Current).Quit());
             return m;
@@ -237,6 +239,7 @@ namespace DesktopWeather
 
         // ---------- refresh loop ----------
         public void RefreshNow() => _ = Refresh();
+        public bool AutoUpdateEnabled => S.AutoUpdate;
 
         async Task Refresh()
         {
@@ -658,6 +661,8 @@ namespace DesktopWeather
             NotifyBox.IsChecked = S.NotifyAlerts;
             LockBox.IsChecked = S.LockPosition;
             StartBox.IsChecked = S.StartWithWindows;
+            UpdateBox.IsChecked = S.AutoUpdate;
+            VersionText.Text = $"Version {Updater.Current.ToString(3)}";
             PanelMsg.Text = "";
             if (S.Placement == Placement.Desktop) Activate();
             WhereBox.Focus();
@@ -672,6 +677,7 @@ namespace DesktopWeather
             S.NotifyAlerts = NotifyBox.IsChecked == true;
             S.LockPosition = LockBox.IsChecked == true;
             S.StartWithWindows = StartBox.IsChecked == true;
+            S.AutoUpdate = UpdateBox.IsChecked == true;
             S.Scene = TagOf(SceneBox);
             App.SetStartWithWindows(S.StartWithWindows);
             if (Enum.TryParse<Placement>(TagOf(PlaceBox), out var p) && p != S.Placement) { S.Placement = p; pin.Apply(p); }

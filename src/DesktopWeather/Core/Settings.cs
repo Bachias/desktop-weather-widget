@@ -35,6 +35,7 @@ namespace DesktopWeather.Core
         public bool LockPosition { get; set; }
         public double Scale { get; set; } = 1.0;
         public bool StartWithWindows { get; set; } = true;
+        public bool AutoUpdate { get; set; } = true;
         public string RadarMode { get; set; } = "map";
         public double? Left { get; set; }
         public double? Top { get; set; }

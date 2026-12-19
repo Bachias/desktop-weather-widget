@@ -34,6 +34,12 @@ Use the pin button (or right-click the widget) to choose:
 Drag any empty part of the widget to move it (or right-click > Move to corner), drag the corner grip to resize, and lock the position from the right-click menu or Settings.
 Left-click the tray icon to show or hide it.
 
+## Updates
+
+Every push to `main` builds a new release (tagged `v1.0.N`) with GitHub Actions. The widget checks
+the latest release a minute after it starts and every 6 hours, downloads the new `DesktopWeather.exe`,
+swaps it in place and restarts. Turn this off, or check right away, in Settings or from the tray menu.
+
 ## Build
 
 ```
