@@ -31,6 +31,7 @@ namespace DesktopWeather.Core
         public int AnimateMinutes { get; set; } = 5;
         public bool Holidays { get; set; } = true;
         public string Scene { get; set; } = "auto";
+        public string Font { get; set; } = "segoe";
         public Placement Placement { get; set; } = Placement.Desktop;
         public bool LockPosition { get; set; }
         public double Scale { get; set; } = 1.0;

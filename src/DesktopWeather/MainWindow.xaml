@@ -113,6 +113,27 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="FontTile" TargetType="RadioButton">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Margin" Value="0,0,6,6"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="bg" Background="#14FFFFFF" BorderBrush="#38FFFFFF" BorderThickness="1" CornerRadius="12" Padding="10,6,10,8">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="bg" Property="Background" Value="#29FFFFFF"/></Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="#4DFFFFFF"/>
+                                <Setter TargetName="bg" Property="BorderBrush" Value="#ffe066"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="Field" TargetType="TextBlock">
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="Margin" Value="0,10,0,4"/>
@@ -313,6 +334,9 @@
                                 <TextBlock x:Name="VersionText" FontSize="12" Opacity=".75" VerticalAlignment="Center"/>
                                 <Button x:Name="UpdateNowBtn" Style="{StaticResource Ghost}" Content="Check for updates" MinHeight="30" FontSize="12" Padding="10,0" Margin="10,0,0,0"/>
                             </StackPanel>
+                            <TextBlock Style="{StaticResource Field}" Text="Font"/>
+                            <UniformGrid x:Name="FontGrid" Columns="2"/>
+                            <TextBlock FontSize="11" Opacity=".7" TextWrapping="Wrap" Margin="0,3,0,0" Text="Click one to try it on the widget. Save keeps it, Cancel goes back."/>
                             <TextBlock Style="{StaticResource Field}" Text="Preview a look"/>
                             <ComboBox x:Name="SceneBox">
                                 <ComboBoxItem Tag="auto">Automatic (season and weather)</ComboBoxItem>
