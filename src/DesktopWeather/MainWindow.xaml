@@ -266,7 +266,7 @@
                                         <TextBlock x:Name="RadarTs" FontSize="11"/>
                                     </Border>
                                     <Border x:Name="RadarCredit" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" Background="#66000000" CornerRadius="5" Padding="5,1" Visibility="Collapsed">
-                                        <TextBlock x:Name="RadarCreditText" Text="© OpenStreetMap · CARTO · RainViewer" FontSize="9" Opacity=".75"/>
+                                        <TextBlock x:Name="RadarCreditText" Text="RainViewer · Map © Esri" FontSize="9" Opacity=".75"/>
                                     </Border>
                                     <Border x:Name="RadarKey" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6" Background="#8C000000" CornerRadius="8" Padding="7,3" Visibility="Collapsed">
                                         <StackPanel x:Name="RadarKeyRow" Orientation="Horizontal"/>

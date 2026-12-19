@@ -67,18 +67,7 @@ namespace DesktopWeather.Core
             catch { return null; }
         }
 
-        static async Task<BitmapSource> BaseTile(int x, int y)
-        {
-            var f = Path.Combine(CacheDir, $"carto_{Z}_{x}_{y}.png");
-            byte[] b = null;
-            if (File.Exists(f)) { try { b = await File.ReadAllBytesAsync(f); } catch { } }
-            if (b == null)
-            {
-                b = await Bytes($"https://a.basemaps.cartocdn.com/dark_all/{Z}/{x}/{y}.png");
-                if (b != null) { try { await File.WriteAllBytesAsync(f, b); } catch { } }
-            }
-            return Decode(b);
-        }
+        static Task<BitmapSource> BaseTile(int x, int y) => MapTile("World_Dark_Gray_Base", Z, x, y);
 
         /// <summary>Builds up to 8 composited 512x512 frames centred on the location.</summary>
         public static async Task<List<RadarFrame>> FetchMap(double lat, double lon)
@@ -294,17 +283,19 @@ namespace DesktopWeather.Core
             return bmp;
         }
 
-        static async Task<BitmapSource> CartoTile(string style, int z, int x, int y)
+        /// <summary>A tile of Esri's free dark gray map ("World_Dark_Gray_Base" or "World_Dark_Gray_Reference" for the labels). No key needed.
+        /// (CARTO's tiles now carry an "API key required" watermark, so they are no longer used.)</summary>
+        static async Task<BitmapSource> MapTile(string service, int z, int x, int y)
         {
             int n = 1 << z;
             x = ((x % n) + n) % n;
             if (y < 0 || y >= n) return null;
-            var f = Path.Combine(CacheDir, $"{style}_{z}_{x}_{y}.png");
+            var f = Path.Combine(CacheDir, $"esri_{service}_{z}_{x}_{y}.img");
             byte[] b = null;
             if (File.Exists(f)) { try { b = await File.ReadAllBytesAsync(f); } catch { } }
             if (b == null)
             {
-                b = await Bytes($"https://a.basemaps.cartocdn.com/{style}/{z}/{x}/{y}.png");
+                b = await Bytes($"https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/{service}/MapServer/tile/{z}/{y}/{x}");
                 if (b != null) { try { await File.WriteAllBytesAsync(f, b); } catch { } }
             }
             return Decode(b);
@@ -356,8 +347,8 @@ namespace DesktopWeather.Core
             int tx0 = (int)Math.Floor(left / 256), ty0 = (int)Math.Floor(top / 256), tx1 = (int)Math.Floor((left + W - 1) / 256), ty1 = (int)Math.Floor((top + W - 1) / 256);
             var tiles = new List<(int x, int y)>();
             for (int y = ty0; y <= ty1; y++) for (int x = tx0; x <= tx1; x++) tiles.Add((x, y));
-            var baseT = Task.WhenAll(tiles.Select(t => CartoTile("dark_nolabels", HZ, t.x, t.y)));
-            var labelT = Task.WhenAll(tiles.Select(t => CartoTile("dark_only_labels", HZ, t.x, t.y)));
+            var baseT = Task.WhenAll(tiles.Select(t => MapTile("World_Dark_Gray_Base", HZ, t.x, t.y)));
+            var labelT = Task.WhenAll(tiles.Select(t => MapTile("World_Dark_Gray_Reference", HZ, t.x, t.y)));
             var reflT = Task.WhenAll(times.Select(t => Bytes(Url("sr_bref", t))));
             var hcT = Task.WhenAll(times.Select(t => Bytes(Url("bdhc", t))));
             var baseImgs = await baseT; var labelImgs = await labelT; var refl = await reflT; var hc = await hcT;

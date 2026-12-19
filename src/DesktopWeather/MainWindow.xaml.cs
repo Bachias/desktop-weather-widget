@@ -720,7 +720,7 @@ namespace DesktopWeather
             TabMap.IsChecked = !nws; TabNws.IsChecked = nws;
             var id = (S.Loc?.Radar ?? "").ToUpperInvariant();
             RadarH.Text = id.Length > 0 && (nws || mapIsHiRes) ? $"Radar {id}" : "Radar";
-            RadarCreditText.Text = mapIsHiRes ? "NWS · © OpenStreetMap · CARTO" : "© OpenStreetMap · CARTO · RainViewer";
+            RadarCreditText.Text = mapIsHiRes ? "NWS · Map © Esri" : "RainViewer · Map © Esri";
             BuildRadarKey();
             var frames = nws ? nwsFrames : mapFrames;
             RadarKey.Visibility = !nws && mapIsHiRes && frames != null ? Visibility.Visible : Visibility.Collapsed;
