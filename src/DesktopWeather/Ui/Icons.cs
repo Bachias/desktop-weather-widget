@@ -115,13 +115,26 @@ namespace DesktopWeather.Ui
 
         static UIElement Moon(double tx, double ty, double s)
         {
+            // The moon icon shows tonight's real phase
+            var (phase, illum) = Astro.Moon(DateTime.UtcNow);
             var c = new Canvas { RenderTransform = new TransformGroup { Children = { new ScaleTransform(s, s), new TranslateTransform(tx, ty) } } };
-            c.Children.Add(new SPath { Data = MoonGeo, Fill = MoonFill });
-            foreach (var (x, y, r) in new[] { (30.0, 38.0, 2.5), (24.0, 28.0, 1.6) })
+            var center = new Point(30, 30);
+            const double r = 20;
+            var dark = new Ellipse { Width = r * 2, Height = r * 2, Fill = B("#9aa8c8", .28) };
+            Canvas.SetLeft(dark, center.X - r); Canvas.SetTop(dark, center.Y - r);
+            c.Children.Add(dark);
+            if (illum > .02)
             {
-                var e = new Ellipse { Width = r * 2, Height = r * 2, Fill = B("#adb5bd", .5) };
-                Canvas.SetLeft(e, x - r); Canvas.SetTop(e, y - r);
-                c.Children.Add(e);
+                var lit = SkyScene.MoonLit(center, r, phase, illum);
+                c.Children.Add(new SPath { Data = lit, Fill = MoonFill });
+                var seas = new Canvas { Clip = lit };
+                foreach (var (dx, dy, er, ry) in new[] { (-.30, -.28, .26, .20), (.12, -.38, .20, .16), (.30, -.02, .22, .26), (-.12, .12, .30, .22), (-.38, .30, .16, .14) })
+                {
+                    var e = new Ellipse { Width = er * r * 2, Height = ry * r * 2, Fill = B("#8d96ab", .45) };
+                    Canvas.SetLeft(e, center.X + dx * r - er * r); Canvas.SetTop(e, center.Y + dy * r - ry * r);
+                    seas.Children.Add(e);
+                }
+                c.Children.Add(seas);
             }
             return c;
         }

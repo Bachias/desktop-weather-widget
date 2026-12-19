@@ -351,6 +351,16 @@ namespace DesktopWeather
             else stats.Add(("Air quality", "--", null, null));
             stats.Add(("Sunrise", Hm(d.Sunrise), null, null));
             stats.Add(("Sunset", Hm(d.Sunset), null, null));
+            string daylight = "--";
+            if (DateTime.TryParse(d.Sunrise, CultureInfo.InvariantCulture, DateTimeStyles.None, out var sr) && DateTime.TryParse(d.Sunset, CultureInfo.InvariantCulture, DateTimeStyles.None, out var ss) && ss > sr)
+                daylight = $"{(int)(ss - sr).TotalHours}h {(ss - sr).Minutes}m";
+            stats.Add(("Daylight", daylight, null, null));
+            var (mPhase, mIllum) = Astro.Moon(DateTime.UtcNow);
+            var mName = Astro.PhaseName(mPhase);
+            stats.Add(("Moon", mName.Replace(" moon", "").Replace("Waxing ", "Wax. ").Replace("Waning ", "Wan. "), $"{mName}, {Math.Round(mIllum * 100)}% lit", null));
+            stats.Add(("Cloud cover", d.CloudCover != null ? R(d.CloudCover) + "%" : "--", null, null));
+            var rainToday = d.Daily.Take(2).Select(p => p.Pop ?? 0).DefaultIfEmpty(0).Max();
+            stats.Add(("Rain today", R(rainToday) + "%", "Highest chance today or tonight (NWS)", null));
             Stats.Children.Clear();
             foreach (var (k, v, tip, dot) in stats)
             {
@@ -547,6 +557,19 @@ namespace DesktopWeather
             if (pv is "snow" or "rain" or "storm") skyNow = pv;
             if (pv == "christmas") { holiday = "christmas"; season = "winter"; }
             if (pv == "newyear") { holiday = "newyear"; season = "winter"; skyNow = "night"; }
+
+            // day / night scene: real sun position and moon phase, dimmed by clouds
+            Sky.Preview = pv is "day" or "night" or "dusk" ? pv : "auto";
+            if (pv == "day") skyNow = "day";
+            if (pv is "night" or "dusk") skyNow = "night";
+            if (pv == "dusk") { Sky.Preview = "dusk"; skyNow = "day"; }
+            if (S.Loc != null && double.TryParse(S.Loc.Lat, NumberStyles.Float, CultureInfo.InvariantCulture, out var la) && double.TryParse(S.Loc.Lon, NumberStyles.Float, CultureInfo.InvariantCulture, out var lo2))
+                Sky.SetLocation(la, lo2);
+            Sky.Cloud = pv is "day" or "night" or "dusk" ? 0
+                : skyNow is "rain" or "storm" or "snow" or "fog" ? 1
+                : last?.CloudCover is double cc ? cc / 100
+                : skyNow == "cloud" ? .9 : .2;
+            Shine.Opacity = 1 - Sky.NightAmount;
 
             Card.Background = Looks.SkyBrush(season, skyNow);
             Animator.Clear(Looks.DecoGroup);

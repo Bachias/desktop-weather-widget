@@ -66,6 +66,7 @@ namespace DesktopWeather.Core
         public string Sunrise { get; set; }
         public string Sunset { get; set; }
         public double? Aqi { get; set; }
+        public double? CloudCover { get; set; }
         public DateTime FetchedAt { get; set; }
 
         static string CachePath => Path.Combine(Settings.Folder, "last-weather.json");

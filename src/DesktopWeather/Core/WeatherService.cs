@@ -148,7 +148,7 @@ namespace DesktopWeather.Core
             var alertsT = Try($"https://api.weather.gov/alerts/active?point={L.Lat},{L.Lon}");
             var q = $"latitude={L.Lat}&longitude={L.Lon}";
             var modelsT = Try($"https://api.open-meteo.com/v1/forecast?{q}&daily=temperature_2m_max,temperature_2m_min&models={string.Join(",", ModelIds)}&temperature_unit=fahrenheit&timezone=auto&forecast_days=7");
-            var uvT = Try($"https://api.open-meteo.com/v1/forecast?{q}&current=uv_index&daily=uv_index_max,sunrise,sunset&timezone=auto&forecast_days=1");
+            var uvT = Try($"https://api.open-meteo.com/v1/forecast?{q}&current=uv_index,cloud_cover&daily=uv_index_max,sunrise,sunset&timezone=auto&forecast_days=1");
             var aqT = Try($"https://air-quality-api.open-meteo.com/v1/air-quality?{q}&current=us_aqi,pm2_5,ozone&timezone=auto");
 
             Observation obs = null;
@@ -197,6 +197,7 @@ namespace DesktopWeather.Core
             if (await uvT is JsonElement uj)
             {
                 d.UvNow = Num(uj, "current", "uv_index");
+                d.CloudCover = Num(uj, "current", "cloud_cover");
                 d.UvMax = Arr(uj, "daily", "uv_index_max").Select(x => x.ValueKind == JsonValueKind.Number ? x.GetDouble() : (double?)null).FirstOrDefault();
                 d.Sunrise = Arr(uj, "daily", "sunrise").Select(x => x.GetString()).FirstOrDefault();
                 d.Sunset = Arr(uj, "daily", "sunset").Select(x => x.GetString()).FirstOrDefault();

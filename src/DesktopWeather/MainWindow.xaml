@@ -146,6 +146,7 @@
                         </RadialGradientBrush>
                     </Ellipse.Fill>
                 </Ellipse>
+                <ui:SkyScene x:Name="Sky"/>
                 <Grid x:Name="DecoHost" IsHitTestVisible="False"/>
                 <ui:FxLayer x:Name="Fx"/>
 
@@ -315,6 +316,9 @@
                             <TextBlock Style="{StaticResource Field}" Text="Preview a look"/>
                             <ComboBox x:Name="SceneBox">
                                 <ComboBoxItem Tag="auto">Automatic (season and weather)</ComboBoxItem>
+                                <ComboBoxItem Tag="day">Sunny day</ComboBoxItem>
+                                <ComboBoxItem Tag="dusk">Sunset</ComboBoxItem>
+                                <ComboBoxItem Tag="night">Starry night</ComboBoxItem>
                                 <ComboBoxItem Tag="winter">Winter</ComboBoxItem>
                                 <ComboBoxItem Tag="spring">Spring</ComboBoxItem>
                                 <ComboBoxItem Tag="summer">Summer</ComboBoxItem>
