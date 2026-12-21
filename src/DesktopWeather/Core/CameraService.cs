@@ -109,7 +109,7 @@ namespace DesktopWeather.Core
         /// <summary>Downloads the latest picture for each camera, a few at a time.</summary>
         public static async Task LoadImages(IEnumerable<Camera> cams, Action<Camera> loaded)
         {
-            using var gate = new SemaphoreSlim(6);
+            using var gate = new SemaphoreSlim(8);
             await Task.WhenAll(cams.Select(async c =>
             {
                 await gate.WaitAsync().ConfigureAwait(false);
@@ -117,7 +117,10 @@ namespace DesktopWeather.Core
                 {
                     // WSDOT serves the same file name each time; the query string skips stale caches
                     var url = c.ImageUrl + (c.ImageUrl.Contains('?') ? "&" : "?") + "t=" + DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 60;
-                    using var res = await WeatherService.Http.GetAsync(url).ConfigureAwait(false);
+                    // the shared client asks for JSON, which WSDOT's image server answers with 406 Not Acceptable
+                    using var req = new HttpRequestMessage(HttpMethod.Get, url);
+                    req.Headers.Accept.ParseAdd("image/jpeg, image/*");
+                    using var res = await WeatherService.Http.SendAsync(req).ConfigureAwait(false);
                     if (!res.IsSuccessStatusCode) return;
                     var bytes = await res.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
                     var img = Decode(bytes);

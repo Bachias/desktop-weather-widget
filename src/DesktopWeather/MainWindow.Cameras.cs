@@ -172,7 +172,8 @@ namespace DesktopWeather
                 camCards[c] = (img, when, wait);
             }
             CamScroll.ScrollToHorizontalOffset(0);
-            Dispatcher.BeginInvoke(() => { UpdateCamArrows(); LoadVisibleCams(); }, DispatcherPriority.Loaded);
+            // first pictures for every card (about 50 KB each) so scrolling never waits; later refreshes are on-screen only
+            Dispatcher.BeginInvoke(() => { UpdateCamArrows(); _ = LoadCams(cams); }, DispatcherPriority.Loaded);
             if (CamView.Visibility == Visibility.Visible) CloseCamView();
         }
 
