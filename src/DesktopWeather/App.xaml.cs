@@ -67,6 +67,8 @@ namespace DesktopWeather
             DispatcherUnhandledException += (_, a) => { Log(a.Exception); a.Handled = true; };
             AppDomain.CurrentDomain.UnhandledException += (_, a) => Log(a.ExceptionObject as Exception);
             System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (_, a) => { Log(a.Exception); a.SetObserved(); };
+            int snap = Array.IndexOf(e.Args, "--snapshot");
+            if (snap >= 0) { RunSnapshots(e.Args, snap); return; }
             single = new Mutex(true, "DesktopWeatherWidget.SingleInstance", out bool first);
             showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "DesktopWeatherWidget.Show");
             quitSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "DesktopWeatherWidget.Quit");
@@ -108,6 +110,33 @@ namespace DesktopWeather
             updateTimer.Start();
             Dispatcher.BeginInvoke(new Action(async () => { await System.Threading.Tasks.Task.Delay(TimeSpan.FromMinutes(1)); await CheckForUpdate(false); }));
             main.Show();
+        }
+
+        /// <summary>
+        /// DesktopWeather.exe --snapshot &lt;folder&gt; [--where "lat,lon"]: renders README screenshots
+        /// with live data in a throwaway profile, then quits. No tray, autostart, updates or alerts.
+        /// </summary>
+        async void RunSnapshots(string[] args, int at)
+        {
+            string Arg(int i) => i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+            var dir = System.IO.Path.GetFullPath(Arg(at) ?? "screenshots");
+            var where = Arg(Array.IndexOf(args, "--where")) ?? "47.6062,-122.3321";
+            System.IO.Directory.CreateDirectory(dir);
+            Settings.FolderOverride = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "DesktopWeatherSnapshot");
+            var s = new Settings
+            {
+                Placement = Placement.Normal, AutoUpdate = false, StartWithWindows = false, NotifyAlerts = false,
+                AnimateMinutes = 0, Holidays = false, Left = 40, Top = 20, Height = 720,
+            };
+            try
+            {
+                s.Loc = await WeatherService.Setup(where);
+                main = new MainWindow(s);
+                main.Show();
+                await main.TakeSnapshots(dir);
+            }
+            catch (Exception ex) { Log(ex); Console.Error.WriteLine(ex); }
+            Shutdown();
         }
 
         void BuildTray()

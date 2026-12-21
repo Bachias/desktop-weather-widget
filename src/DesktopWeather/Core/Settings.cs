@@ -54,11 +54,14 @@ namespace DesktopWeather.Core
 
         static readonly JsonSerializerOptions Opts = new() { WriteIndented = true };
 
+        /// <summary>Screenshot mode keeps its settings and cache away from the real ones.</summary>
+        public static string FolderOverride { get; set; }
+
         public static string Folder
         {
             get
             {
-                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DesktopWeatherWidget");
+                var dir = FolderOverride ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DesktopWeatherWidget");
                 Directory.CreateDirectory(dir);
                 return dir;
             }
