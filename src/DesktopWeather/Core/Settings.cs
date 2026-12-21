@@ -40,6 +40,10 @@ namespace DesktopWeather.Core
         public string RadarMode { get; set; } = "map";
         /// <summary>Set once the full-detail radar has been switched on for this user.</summary>
         public bool HiResRadarSeen { get; set; }
+        /// <summary>Free WSDOT Traveler Information API access code for the camera strip.</summary>
+        public string CameraCode { get; set; } = "";
+        /// <summary>Show cameras within this many miles. 0 turns the strip off.</summary>
+        public int CameraRadius { get; set; } = 15;
         public double? Left { get; set; }
         public double? Top { get; set; }
         public double? Height { get; set; }
@@ -64,13 +68,34 @@ namespace DesktopWeather.Core
 
         public static Settings Load()
         {
+            Settings s = null;
             try
             {
                 if (File.Exists(FilePath))
-                    return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Opts) ?? new Settings();
+                    s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath), Opts);
             }
             catch { }
-            return new Settings();
+            s ??= new Settings();
+            s.ImportCameraCode();
+            return s;
+        }
+
+        /// <summary>
+        /// A camera access code can also be dropped in as wsdot-code.txt next to settings.json or the exe;
+        /// it is used whenever no code has been entered in Settings.
+        /// </summary>
+        void ImportCameraCode()
+        {
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(CameraCode)) return;
+                var f = Path.Combine(Folder, "wsdot-code.txt");
+                if (!File.Exists(f)) f = Path.Combine(AppContext.BaseDirectory, "wsdot-code.txt");
+                if (!File.Exists(f)) return;
+                var code = File.ReadAllText(f).Trim();
+                if (code.Length is > 0 and < 64) { CameraCode = code; Save(); }
+            }
+            catch { }
         }
 
         public void Save()

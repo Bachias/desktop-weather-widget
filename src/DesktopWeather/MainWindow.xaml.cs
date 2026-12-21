@@ -65,7 +65,7 @@ namespace DesktopWeather
             MouseLeftButtonDown += (_, e) =>
             {
                 if (e.Handled || e.ClickCount != 1 || S.LockPosition || Panel.Visibility == Visibility.Visible) return;
-                if (e.OriginalSource is DependencyObject src && (IsInside(src, AlertBox) || IsInside(src, RadarLink))) return;
+                if (e.OriginalSource is DependencyObject src && (IsInside(src, AlertBox) || IsInside(src, RadarLink) || IsInside(src, CamBox) || IsInside(src, CamView))) return;
                 try { DragMove(); } catch { }
                 SavePlacement();
             };
@@ -93,6 +93,7 @@ namespace DesktopWeather
                 AlertToggle.Text = open ? "▾ Hide details" : "▸ Details";
             };
             Scroll.PreviewMouseWheel += OnSmoothWheel;
+            InitCameras();
 
             // timers
             refreshTimer.Tick += (_, __) => { refreshTimer.Stop(); _ = Refresh(); };
@@ -150,7 +151,7 @@ namespace DesktopWeather
             ShowRadar();
             if (S.Loc == null) OpenSettings(true);
             else if (last == null || (DateTime.Now - last.FetchedAt).TotalMinutes > 1) _ = Refresh();
-            else { Schedule(); _ = RefreshRadar(); }
+            else { Schedule(); _ = RefreshRadar(); _ = RefreshCameras(); }
         }
 
         void EnsureOnScreen()
@@ -198,6 +199,7 @@ namespace DesktopWeather
 
         void OnSmoothWheel(object sender, MouseWheelEventArgs e)
         {
+            if (CamWheel(e)) return;
             e.Handled = true;
             if (scrollTarget < 0 || !scrollHooked) scrollTarget = Scroll.VerticalOffset;
             // one notch (120) moves about 90 px; touchpads send smaller steps and scroll proportionally
@@ -312,6 +314,7 @@ namespace DesktopWeather
                 Render(d, true);
                 _ = RefreshRadar();
                 _ = RefreshBanner();
+                _ = RefreshCameras();
             }
             catch (Exception ex)
             {
@@ -858,6 +861,8 @@ namespace DesktopWeather
             LockBox.IsChecked = S.LockPosition;
             StartBox.IsChecked = S.StartWithWindows;
             UpdateBox.IsChecked = S.AutoUpdate;
+            Select(CamRadiusBox, S.CameraRadius.ToString(CultureInfo.InvariantCulture));
+            CamCodeBox.Text = S.CameraCode ?? "";
             VersionText.Text = $"Version {Updater.Current.ToString(3)}";
             PanelMsg.Text = "";
             if (S.Placement == Placement.Desktop) Activate();
@@ -876,6 +881,11 @@ namespace DesktopWeather
             S.AutoUpdate = UpdateBox.IsChecked == true;
             S.Scene = TagOf(SceneBox);
             S.Font = pickedFont;
+            S.CameraRadius = int.TryParse(TagOf(CamRadiusBox), NumberStyles.Integer, CultureInfo.InvariantCulture, out var camMiles) ? camMiles : 15;
+            var camCode = CamCodeBox.Text.Trim();
+            if (camCode.Length > 0 && !CameraService.LooksLikeCode(camCode)) { PanelMsg.Text = "That camera access code doesn't look right. Paste the code from the WSDOT page (letters, numbers and dashes)."; return; }
+            S.CameraCode = camCode;
+            ShowCamSection();
             App.SetStartWithWindows(S.StartWithWindows);
             if (Enum.TryParse<Placement>(TagOf(PlaceBox), out var p) && p != S.Placement) { S.Placement = p; pin.Apply(p); }
             var scale = double.Parse(TagOf(SizeBox), CultureInfo.InvariantCulture);
