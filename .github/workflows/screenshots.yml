@@ -1,0 +1,52 @@
+name: Screenshots
+
+# Renders the README screenshots on a Windows runner with live NWS data and commits them
+# to docs/screenshots on the branch it ran on. Run it from the Actions tab whenever the look changes.
+on:
+  workflow_dispatch:
+    inputs:
+      where:
+        description: 'Location as lat,lon (or a US ZIP / City, ST)'
+        default: '47.6062,-122.3321'
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/screenshots.yml', 'src/DesktopWeather/MainWindow.Snapshot.cs']
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build
+        run: dotnet publish src/DesktopWeather/DesktopWeather.csproj -c Release -r win-x64 -o dist
+      - name: Render screenshots
+        shell: pwsh
+        run: |
+          $where = '${{ github.event.inputs.where }}'
+          if (-not $where) { $where = '47.6062,-122.3321' }
+          New-Item -ItemType Directory -Force docs/screenshots | Out-Null
+          $p = Start-Process dist/DesktopWeather.exe -ArgumentList '--snapshot', "`"$PWD/docs/screenshots`"", '--where', "`"$where`"" -PassThru
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); throw 'Screenshot run timed out' }
+          $log = Join-Path $env:TEMP 'DesktopWeatherSnapshot/error.log'
+          if (Test-Path $log) { Get-Content $log }
+          Get-ChildItem docs/screenshots
+          if (-not (Test-Path docs/screenshots/widget.png)) { throw 'No screenshots were made' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: docs/screenshots
+      - name: Commit screenshots
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots
+          git diff --cached --quiet && exit 0
+          git commit -m "Update README screenshots"
+          git push origin HEAD:${{ github.ref_name }}
