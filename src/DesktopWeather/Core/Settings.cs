@@ -90,7 +90,8 @@ namespace DesktopWeather.Core
             {
                 if (!string.IsNullOrWhiteSpace(CameraCode)) return;
                 var f = Path.Combine(Folder, "wsdot-code.txt");
-                if (!File.Exists(f)) f = Path.Combine(AppContext.BaseDirectory, "wsdot-code.txt");
+                // AppContext.BaseDirectory is the self-extract temp folder in a single-file build, so use the exe's own folder
+                if (!File.Exists(f) && Environment.ProcessPath is string exe) f = Path.Combine(Path.GetDirectoryName(exe) ?? "", "wsdot-code.txt");
                 if (!File.Exists(f)) return;
                 var code = File.ReadAllText(f).Trim();
                 if (code.Length is > 0 and < 64) { CameraCode = code; Save(); }
