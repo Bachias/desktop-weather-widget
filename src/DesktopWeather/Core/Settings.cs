@@ -81,15 +81,17 @@ namespace DesktopWeather.Core
         }
 
         /// <summary>
-        /// A camera access code can also be dropped in as wsdot-code.txt next to settings.json;
+        /// A camera access code can also be dropped in as wsdot-code.txt next to settings.json or the exe;
         /// it is used whenever no code has been entered in Settings.
         /// </summary>
         void ImportCameraCode()
         {
             try
             {
+                if (!string.IsNullOrWhiteSpace(CameraCode)) return;
                 var f = Path.Combine(Folder, "wsdot-code.txt");
-                if (!string.IsNullOrWhiteSpace(CameraCode) || !File.Exists(f)) return;
+                if (!File.Exists(f)) f = Path.Combine(AppContext.BaseDirectory, "wsdot-code.txt");
+                if (!File.Exists(f)) return;
                 var code = File.ReadAllText(f).Trim();
                 if (code.Length is > 0 and < 64) { CameraCode = code; Save(); }
             }
