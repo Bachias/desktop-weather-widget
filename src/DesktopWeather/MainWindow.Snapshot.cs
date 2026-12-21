@@ -38,7 +38,7 @@ namespace DesktopWeather
             }
             await Look("auto", 1);
 
-            foreach (var font in new[] { "segoe", "rounded", "modern", "station" })
+            foreach (var font in new[] { "segoe", "nunito", "outfit", "barlow" })
             {
                 ApplyFont(font);
                 if (last != null) Render(last, false);
